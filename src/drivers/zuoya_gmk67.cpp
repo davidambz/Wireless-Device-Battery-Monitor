@@ -15,6 +15,8 @@
 #include <cfgmgr32.h>
 #include <devpkey.h>
 
+#include <cstdarg>
+#include <cstdio>
 #include <ctime>
 #include <cwchar>
 #include <cwctype>
@@ -122,12 +124,53 @@ std::mutex g_mu;
 gmk67::State g_state;
 std::once_flag g_started;
 
+// Journal for checking the estimate against reality (%LOCALAPPDATA%\WirelessBattery\gmk67.log): cable
+// on / off, reaching 100%, and an hourly line with the typing minutes of that hour and the typing minutes
+// since the last full charge. Counts only, never keys.
+void Journal(const wchar_t* fmt, ...) {
+    wchar_t dir[MAX_PATH];
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", dir, MAX_PATH);
+    if (!n || n >= MAX_PATH) return;
+    std::wstring path = std::wstring(dir) + L"\\WirelessBattery";
+    CreateDirectoryW(path.c_str(), nullptr);
+    path += L"\\gmk67.log";
+    FILE* f = _wfopen(path.c_str(), L"a, ccs=UTF-8");
+    if (!f) return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    fwprintf(f, L"%04d-%02d-%02d %02d:%02d ", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute);
+    va_list ap;
+    va_start(ap, fmt);
+    vfwprintf(f, fmt, ap);
+    va_end(ap);
+    fputwc(L'\n', f);
+    fclose(f);
+}
+
+DWORD LoadDword(const wchar_t* name) {
+    DWORD v = 0, sz = sizeof(v);
+    RegGetValueW(HKEY_CURRENT_USER, kRegKey, name, RRF_RT_REG_DWORD, nullptr, &v, &sz);
+    return v;
+}
+
+void SaveDword(const wchar_t* name, DWORD v) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, name, REG_DWORD, &v, sizeof(v));
+}
+
 void Sampler() {
     {
         std::lock_guard<std::mutex> lock(g_mu);
         g_state = Load();
     }
     std::vector<BYTE> prev, cur;
+    DWORD sinceFull = LoadDword(L"ActiveSinceFull");
+    DWORD hourActive = 0;
+    std::uint64_t hour = (std::uint64_t)std::time(nullptr) / 3600;
+    int lastCable = -1;
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        Journal(L"start estimate=%.1f%% sinceFull=%lu", g_state.milli / 1000.0, sinceFull);
+    }
     for (;;) {
         bool cable = CablePresent();
         bool typed = false;
@@ -141,7 +184,26 @@ void Sampler() {
         }
         {
             std::lock_guard<std::mutex> lock(g_mu);
-            if (gmk67::Tick(g_state, (std::uint64_t)std::time(nullptr), cable, typed)) Save(g_state);
+            const std::uint64_t now = (std::uint64_t)std::time(nullptr);
+            const gmk67::State before = g_state;
+            if (gmk67::Tick(g_state, now, cable, typed)) Save(g_state);
+            const double pct = g_state.milli / 1000.0;
+            if (g_state.lastActiveMinute != before.lastActiveMinute) {
+                SaveDword(L"ActiveSinceFull", ++sinceFull);
+                ++hourActive;
+            }
+            if (lastCable >= 0 && (int)cable != lastCable)
+                Journal(cable ? L"cable on estimate=%.1f%% sinceFull=%lu" : L"cable off estimate=%.1f%% sinceFull=%lu", pct, sinceFull);
+            lastCable = cable;
+            if (g_state.milli == gmk67::kFull && before.milli != gmk67::kFull) {
+                Journal(L"full (estimate reached 100%%) sinceFull was %lu", sinceFull);
+                SaveDword(L"ActiveSinceFull", sinceFull = 0);
+            }
+            if (now / 3600 != hour) {
+                Journal(L"hour typing=%lu estimate=%.1f%% sinceFull=%lu cable=%d", hourActive, pct, sinceFull, (int)cable);
+                hour = now / 3600;
+                hourActive = 0;
+            }
             DWORD diag = cable ? 0 : g_diag;
             RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"LastRead", REG_DWORD, &diag, sizeof(diag));
         }
@@ -179,7 +241,8 @@ void PollZuoyaGmk67(PollContext& ctx) {
         s.percent = pct;
         s.charging = cable && pct < 100;
         s.full = cable && pct >= 100;
-        s.detail = L"Estimate: charge time and typing minutes, with ~15% slack";
+        s.detail = L"Estimate with ~15% slack; " + std::to_wstring(LoadDword(L"ActiveSinceFull")) +
+                   L" typing minutes since the last full charge";
     } else {
         s.note = L"Plug the keyboard in by cable once to start the estimate";
     }
