@@ -72,6 +72,7 @@ void PollZebronics(PollContext& ctx);  // Zebronics / Compx 3554:FC0A mouse (Lin
 void PollSinowealthReceiver(PollContext& ctx);  // Redragon M602-KS receiver (258A:002F)
 void PollDarkrim(PollContext& ctx);   // DARKRIM SHADOW receiver (3654:6901)
 void PollGlorious(PollContext& ctx);  // also Hitscan
+void PollZuoyaGmk67(PollContext& ctx); // Zuoya GMK67 2.4 GHz dongle (05AC:024F "USB Dongle"), estimated level; before AULA / SONiX
 void PollAula(PollContext& ctx);      // AULA F75 / F87 Pro / F99 / HERO 68 Air keyboards, SC580 mouse (before Kysona)
 void PollEweadn(PollContext& ctx);    // EWEADN S7 / S9 mice (receiver 372E:1026/1033/103D/1055, cable 372E:1027/1029/105E/108D)
 void PollAulaMouse(PollContext& ctx); // AULA X9 Ultra on the shared AULA-8K receiver

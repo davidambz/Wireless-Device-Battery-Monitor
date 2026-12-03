@@ -50,6 +50,7 @@ std::vector<DeviceStatus> PollAllDevices() {
                         ctx.colls.end());
     PollSinowealthReceiver(ctx);
     PollGlorious(ctx);
+    PollZuoyaGmk67(ctx); // claims its 05AC:024F dongle before AULA and SONiX look at that id
     PollAula(ctx);       // before Kysona (shares the 3554 vendor id) and SONiX (shares 05AC:024F)
     PollAulaMouse(ctx);
     PollAulaHeadset(ctx);
