@@ -27,6 +27,7 @@ $content = @"
 #define WB_VERSION_WSTRING L"$Version"
 #define WB_BUILD_CHANNEL "$Channel"
 #define WB_OFFICIAL_RELEASE $stable
+
 "@
 if (-not (Test-Path -LiteralPath $path) -or [IO.File]::ReadAllText($path) -ne $content) {
     [IO.File]::WriteAllText($path, $content, [Text.UTF8Encoding]::new($false))
