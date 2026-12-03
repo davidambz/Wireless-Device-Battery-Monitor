@@ -84,16 +84,23 @@ bool CablePresent() {
 }
 
 // Reads the three RAM windows. Returns false when the dongle is missing or does not answer.
+// Last outcome, kept in the registry for troubleshooting: 1 read, 2 no collection, 3 open, 4 write, 5 no reply.
+DWORD g_diag = 0;
+
 bool ReadActivityBytes(std::vector<BYTE>& out) {
     out.clear();
+    g_diag = 2;
     std::vector<HidColl> colls = EnumHid();
     for (const HidColl& c : colls) {
         if (c.vid != kVid || c.pid != kPid || !IsVendorCollection(c)) continue;
         HidDev d;
+        g_diag = 3;
         if (!d.Open(c)) continue;
         d.Flush();
         for (BYTE addr : kWindows) {
+            g_diag = 4;
             if (!d.Write({ kReport, kReadRam, addr, 0x04 }, 200)) return false;
+            g_diag = 5;
             bool got = false;
             std::vector<BYTE> r;
             const ULONGLONG deadline = GetTickCount64() + 500;
@@ -105,6 +112,7 @@ bool ReadActivityBytes(std::vector<BYTE>& out) {
             }
             if (!got) return false;
         }
+        g_diag = 1;
         return true;
     }
     return false;
@@ -134,6 +142,8 @@ void Sampler() {
         {
             std::lock_guard<std::mutex> lock(g_mu);
             if (gmk67::Tick(g_state, (std::uint64_t)std::time(nullptr), cable, typed)) Save(g_state);
+            DWORD diag = cable ? 0 : g_diag;
+            RegSetKeyValueW(HKEY_CURRENT_USER, kRegKey, L"LastRead", REG_DWORD, &diag, sizeof(diag));
         }
         Sleep(60 * 1000);
     }
