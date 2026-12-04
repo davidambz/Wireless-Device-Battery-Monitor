@@ -13,13 +13,13 @@ int main() {
         Tick(st, t0 + 60, true, false);
         assert(Percent(st) == 0);
     }
-    // 0 -> 100% on the cable in 3.5 h of one-minute samples, never above 100
+    // 0 -> 100% on the cable in 8.5 h of one-minute samples, never above 100
     {
         State st;
         st.milli = 0;
         st.lastTick = t0;
         std::uint64_t t = t0;
-        for (int i = 0; i < 205; ++i) Tick(st, t += 60, true, false);
+        for (int i = 0; i < 505; ++i) Tick(st, t += 60, true, false);
         assert(Percent(st) < 100);
         for (int i = 0; i < 20; ++i) Tick(st, t += 60, true, false);
         assert(Percent(st) == 100);

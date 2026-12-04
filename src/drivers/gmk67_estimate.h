@@ -3,7 +3,7 @@
 // readable battery level (the dongle answers every query itself; nothing in its config or RAM tracks the
 // keyboard's battery). The level shown is a deliberately pessimistic estimate:
 //  * Cable plugged in (the keyboard enumerates as a second 05AC:024F device, "USB DEVICE"): charging,
-//    0 -> 100% in kChargeSec. Measured guide value is ~3 h; 3.5 h leaves ~15% of slack.
+//    0 -> 100% in kChargeSec, measured 2026-12-03 from empty to the green LED (~8.5 h, no slack).
 //  * On battery: every minute with keyboard traffic through the dongle costs 100% / kActiveMinutes.
 //    One full charge measured 5120 active minutes (2026-11-17 .. 2026-12-03, sampled once a minute);
 //    85% of that is used, so 0% is shown with roughly 15% still left.
@@ -15,7 +15,7 @@
 namespace gmk67 {
 
 constexpr int kFull = 100000;                     // level in thousandths of a percent
-constexpr std::uint64_t kChargeSec = 3 * 3600 + 1800;
+constexpr std::uint64_t kChargeSec = 8 * 3600 + 1800;
 constexpr int kActiveMinutes = 5120 * 85 / 100;   // 4352
 constexpr std::uint64_t kMaxStepSec = 180;        // a longer gap between ticks is not counted as charging
 constexpr int kDrainPerMinute = (kFull + kActiveMinutes - 1) / kActiveMinutes;  // rounded up: never slower
